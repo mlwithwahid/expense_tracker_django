@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% load widget_tweaks %}
+{% block title %}Login{% endblock %}
+
+{% block auth_content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="brand-icon" style="width:56px;height:56px;font-size:1.6rem;">
+      <i class="bi bi-wallet2"></i>
+    </div>
+    <h1>Welcome back</h1>
+    <p class="subtitle">Sign in to keep track of your spending.</p>
+
+    {% if form.errors %}
+      <div class="alert alert-danger py-2 small">Your username and password didn't match. Please try again.</div>
+    {% endif %}
+
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} py-2 small">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label for="{{ form.username.id_for_label }}">Username</label>
+        {{ form.username|add_class:"form-control" }}
+      </div>
+      <div class="mb-3">
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        {{ form.password|add_class:"form-control" }}
+      </div>
+      <button type="submit" class="btn btn-gradient w-100 mb-3">Sign In</button>
+      <input type="hidden" name="next" value="{{ next }}">
+    </form>
+
+    <div class="text-center small">
+      <a href="{% url 'password_reset' %}" class="text-decoration-none">Forgot your password?</a>
+    </div>
+    <hr>
+    <p class="text-center small mb-0">
+      Don't have an account? <a href="{% url 'register' %}" class="fw-semibold text-decoration-none">Create one</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

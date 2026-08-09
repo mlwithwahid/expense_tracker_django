@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Review Import{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Review Import</h1>
+    <p>{{ row_count }} row{{ row_count|pluralize }} parsed. Uncheck any you don't want, adjust categories, then confirm.</p>
+  </div>
+  <a href="{% url 'expense_import_upload' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Upload a different file</a>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  {{ formset.management_form }}
+  {% if formset.non_form_errors %}
+    <div class="alert alert-danger">{{ formset.non_form_errors }}</div>
+  {% endif %}
+
+  <div class="section-card">
+    <div class="table-responsive">
+      <table class="table table-modern align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Add?</th>
+            <th>Date</th>
+            <th>Amount</th>
+            <th>Category</th>
+            <th>Type</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row_form in formset %}
+          <tr>
+            <td>{{ row_form.include }}</td>
+            <td style="min-width:150px">{{ row_form.date }}</td>
+            <td style="min-width:110px">{{ row_form.amount }}</td>
+            <td style="min-width:170px">{{ row_form.category }}</td>
+            <td style="min-width:150px">{{ row_form.expense_type }}</td>
+            <td style="min-width:220px">{{ row_form.description }}</td>
+          </tr>
+          {% if row_form.non_field_errors or row_form.errors %}
+          <tr><td></td><td colspan="5" class="text-danger small pb-2">{{ row_form.errors }}</td></tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 mt-3">
+    <button type="submit" class="btn btn-gradient"><i class="bi bi-check-lg"></i> Confirm Import</button>
+    <a href="{% url 'expense_list' %}" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% endblock %}

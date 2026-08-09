@@ -1,0 +1,226 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Welcome back, {{ user.first_name|default:user.username }} 👋</h1>
+    <p>Here's what's happening with your money this month.</p>
+  </div>
+  <a href="{% url 'expense_create' %}" class="btn btn-gradient"><i class="bi bi-plus-lg"></i> Add Expense</a>
+</div>
+
+<!-- Stat cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-1">
+      <div class="stat-icon"><i class="bi bi-wallet2"></i></div>
+      <div class="stat-label">Total Expenses</div>
+      <div class="stat-value">₹{{ total_expenses|floatformat:2|intcomma }}</div>
+      <div class="stat-sub">{{ transaction_count }} transaction{{ transaction_count|pluralize }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-2">
+      <div class="stat-icon"><i class="bi bi-calendar-month"></i></div>
+      <div class="stat-label">{{ current_month_name }} Total</div>
+      <div class="stat-value">₹{{ month_total|floatformat:2|intcomma }}</div>
+      <div class="stat-sub">This month so far</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-3">
+      <div class="stat-icon"><i class="bi bi-graph-up-arrow"></i></div>
+      <div class="stat-label">{{ current_year }} Total</div>
+      <div class="stat-value">₹{{ year_total|floatformat:2|intcomma }}</div>
+      <div class="stat-sub">Year to date</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-4">
+      <div class="stat-icon"><i class="bi bi-tags"></i></div>
+      <div class="stat-label">Top Category</div>
+      <div class="stat-value">
+        {% if category_summary %}{{ category_summary.0.category__name }}{% else %}—{% endif %}
+      </div>
+      <div class="stat-sub">
+        {% if category_summary %}₹{{ category_summary.0.total|floatformat:2|intcomma }} this month{% else %}No spending yet{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Trend chart -->
+  <div class="col-lg-8">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-activity me-1"></i> Monthly Spending Trend</h5>
+      <div class="chart-box"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+  <!-- Category pie -->
+  <div class="col-lg-4">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-pie-chart-fill me-1"></i> Category Split ({{ current_month_name }})</h5>
+      {% if has_month_data %}
+        <div class="chart-box chart-sm"><canvas id="pieChart"></canvas></div>
+      {% else %}
+        <div class="empty-state py-4">
+          <i class="bi bi-emoji-smile"></i>
+          <p class="mb-0">No expenses logged this month yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Category summary cards -->
+  <div class="col-lg-5">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-grid-3x3-gap-fill me-1"></i> Spending by Category</h5>
+      {% for row in category_summary %}
+        <div class="category-pill">
+          <div class="category-swatch" style="background:{{ row.category__color }}"><i class="bi {{ row.category__icon }}"></i></div>
+          <div class="flex-grow-1">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold">{{ row.category__name }}</span>
+              <span class="fw-semibold">₹{{ row.total|floatformat:2|intcomma }}</span>
+            </div>
+            <div class="progress-thin mt-1">
+              <div style="width:{{ row.percent|floatformat:0 }}%; background:{{ row.category__color }}"></div>
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <div class="empty-state py-4">
+          <i class="bi bi-inbox"></i>
+          <p class="mb-0">No category data for this month yet.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Expense type distribution -->
+  <div class="col-lg-3">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-credit-card-2-front-fill me-1"></i> Payment Types</h5>
+      {% if has_month_data %}
+        <div class="chart-box chart-sm"><canvas id="typeChart"></canvas></div>
+      {% else %}
+        <div class="empty-state py-4">
+          <i class="bi bi-credit-card"></i>
+          <p class="mb-0">No data yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent transactions -->
+  <div class="col-lg-4">
+    <div class="section-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="mb-0"><i class="bi bi-clock-history me-1"></i> Recent Activity</h5>
+        <a href="{% url 'expense_list' %}" class="small text-decoration-none">View all</a>
+      </div>
+      {% for e in recent_transactions %}
+        <div class="d-flex align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}" style="border-color: var(--border-color) !important;">
+          <div class="category-swatch" style="width:34px;height:34px;font-size:1rem;background:{{ e.category.color }}"><i class="bi {{ e.category.icon }}"></i></div>
+          <div class="flex-grow-1">
+            <div class="fw-semibold small">{{ e.category.name }}</div>
+            <div class="text-secondary" style="font-size:0.75rem">{{ e.date|date:"d M Y" }}{% if e.description %} · {{ e.description|truncatechars:22 }}{% endif %}</div>
+          </div>
+          <div class="fw-bold small">₹{{ e.amount|floatformat:2|intcomma }}</div>
+        </div>
+      {% empty %}
+        <div class="empty-state py-4">
+          <i class="bi bi-receipt"></i>
+          <p class="mb-2">No transactions yet.</p>
+          <a href="{% url 'expense_create' %}" class="btn btn-soft btn-sm">Add your first expense</a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark' ||
+  localStorage.getItem('expense-tracker-theme') === 'dark';
+const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+const textColor = isDark ? '#A7A3BD' : '#6B7280';
+
+Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+Chart.defaults.color = textColor;
+
+const trendData = {{ chart_trend|safe }};
+new Chart(document.getElementById('trendChart'), {
+  type: 'line',
+  data: {
+    labels: trendData.labels,
+    datasets: [{
+      label: 'Spending',
+      data: trendData.values,
+      borderColor: '#6C5CE7',
+      backgroundColor: function(context) {
+        const chart = context.chart;
+        const {ctx, chartArea} = chart;
+        if (!chartArea) return null;
+        const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        gradient.addColorStop(0, 'rgba(108,92,231,0.35)');
+        gradient.addColorStop(1, 'rgba(108,92,231,0.0)');
+        return gradient;
+      },
+      fill: true,
+      tension: 0.4,
+      pointRadius: 4,
+      pointBackgroundColor: '#6C5CE7',
+      borderWidth: 3,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: gridColor }, ticks: { callback: v => '₹' + v } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+{% if has_month_data %}
+const pieData = {{ chart_pie|safe }};
+new Chart(document.getElementById('pieChart'), {
+  type: 'doughnut',
+  data: {
+    labels: pieData.labels,
+    datasets: [{ data: pieData.values, backgroundColor: pieData.colors, borderWidth: 2, borderColor: isDark ? '#191527' : '#fff' }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '65%',
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 12, font: {size: 11} } } }
+  }
+});
+
+const typeData = {{ chart_type|safe }};
+new Chart(document.getElementById('typeChart'), {
+  type: 'polarArea',
+  data: {
+    labels: typeData.labels,
+    datasets: [{ data: typeData.values, backgroundColor: ['#6C5CE7','#00B894','#0984E3','#E17055','#FDCB6E','#E84393'] }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: {size: 10} } } },
+    scales: { r: { grid: { color: gridColor }, ticks: { display: false } } }
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

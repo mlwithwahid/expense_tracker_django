@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Monthly Report{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Monthly Report</h1>
+    <p>{{ month_name }} {{ year }}{% if is_current_month %} · Current month{% endif %}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <a href="{% url 'monthly_report' prev_year prev_month %}" class="btn btn-icon" title="Previous month"><i class="bi bi-chevron-left"></i></a>
+    <a href="{% url 'monthly_report' next_year next_month %}" class="btn btn-icon" title="Next month"><i class="bi bi-chevron-right"></i></a>
+    <a href="{% url 'export_monthly_report_pdf' year month %}" class="btn btn-soft btn-sm"><i class="bi bi-file-earmark-pdf"></i> Export PDF</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-1">
+      <div class="stat-icon"><i class="bi bi-wallet2"></i></div>
+      <div class="stat-label">Total Spent</div>
+      <div class="stat-value">₹{{ total|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-2">
+      <div class="stat-icon"><i class="bi bi-receipt"></i></div>
+      <div class="stat-label">Transactions</div>
+      <div class="stat-value">{{ count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-3">
+      <div class="stat-icon"><i class="bi bi-arrow-up-circle"></i></div>
+      <div class="stat-label">Highest Expense</div>
+      <div class="stat-value">{% if highest %}₹{{ highest.amount|floatformat:2|intcomma }}{% else %}—{% endif %}</div>
+      {% if highest %}<div class="stat-sub">{{ highest.category.name }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-4">
+      <div class="stat-icon"><i class="bi bi-tags"></i></div>
+      <div class="stat-label">Categories Used</div>
+      <div class="stat-value">{{ category_breakdown|length }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-pie-chart-fill me-1"></i> Category Breakdown</h5>
+      {% if category_breakdown %}
+        <div class="chart-box chart-sm"><canvas id="pieChart"></canvas></div>
+      {% else %}
+        <div class="empty-state py-4"><i class="bi bi-emoji-smile"></i><p class="mb-0">No expenses this month.</p></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-bar-chart-fill me-1"></i> Daily Spending</h5>
+      {% if category_breakdown %}
+        <div class="chart-box"><canvas id="barChart"></canvas></div>
+      {% else %}
+        <div class="empty-state py-4"><i class="bi bi-calendar-x"></i><p class="mb-0">Nothing to show.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="section-card">
+  <h5><i class="bi bi-list-ul me-1"></i> Category Summary</h5>
+  {% for row in category_breakdown %}
+    <div class="category-pill">
+      <div class="category-swatch" style="background:{{ row.category__color }}"><i class="bi bi-circle-fill" style="font-size:0.6rem"></i></div>
+      <div class="flex-grow-1">
+        <div class="d-flex justify-content-between">
+          <span class="fw-semibold">{{ row.category__name }}</span>
+          <span class="fw-semibold">₹{{ row.total|floatformat:2|intcomma }} <span class="text-muted small">({{ row.percent|floatformat:0 }}%)</span></span>
+        </div>
+        <div class="progress-thin mt-1"><div style="width:{{ row.percent|floatformat:0 }}%; background:{{ row.category__color }}"></div></div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="empty-state py-3"><p class="mb-0 text-secondary">No data for this month.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+{% if category_breakdown %}
+const pieData = {{ chart_pie|safe }};
+new Chart(document.getElementById('pieChart'), {
+  type: 'pie',
+  data: { labels: pieData.labels, datasets: [{ data: pieData.values, backgroundColor: pieData.colors, borderWidth: 2, borderColor: document.documentElement.getAttribute('data-bs-theme') === 'dark' ? '#191527' : '#fff' }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: {size: 11} } } } }
+});
+
+const barData = {{ chart_bar|safe }};
+new Chart(document.getElementById('barChart'), {
+  type: 'bar',
+  data: { labels: barData.labels, datasets: [{ label: 'Spending', data: barData.values, backgroundColor: '#6C5CE7', borderRadius: 6, maxBarThickness: 28 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v } } }
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

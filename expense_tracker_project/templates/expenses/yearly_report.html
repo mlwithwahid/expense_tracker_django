@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Yearly Report{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Yearly Report</h1>
+    <p>{{ year }} · {{ transaction_count }} transactions</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <a href="{% url 'yearly_report' year|add:'-1' %}" class="btn btn-icon" title="Previous year"><i class="bi bi-chevron-left"></i></a>
+    <a href="{% url 'yearly_report' year|add:'1' %}" class="btn btn-icon" title="Next year"><i class="bi bi-chevron-right"></i></a>
+    <a href="{% url 'export_yearly_report_pdf' year %}" class="btn btn-soft btn-sm"><i class="bi bi-file-earmark-pdf"></i> Export PDF</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-1">
+      <div class="stat-icon"><i class="bi bi-wallet2"></i></div>
+      <div class="stat-label">Total Spent</div>
+      <div class="stat-value">₹{{ total|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-2">
+      <div class="stat-icon"><i class="bi bi-calculator"></i></div>
+      <div class="stat-label">Avg Monthly Spend</div>
+      <div class="stat-value">₹{{ average_monthly|floatformat:2|intcomma }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-3">
+      <div class="stat-icon"><i class="bi bi-trophy"></i></div>
+      <div class="stat-label">Highest Spending Month</div>
+      <div class="stat-value">{{ highest_month_name|default:"—" }}</div>
+      {% if highest_month_name %}<div class="stat-sub">₹{{ highest_month_value|floatformat:2|intcomma }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card grad-4">
+      <div class="stat-icon"><i class="bi bi-receipt"></i></div>
+      <div class="stat-label">Transactions</div>
+      <div class="stat-value">{{ transaction_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-bar-chart-line-fill me-1"></i> Month-wise Spending</h5>
+      <div class="chart-box"><canvas id="monthChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="section-card h-100">
+      <h5><i class="bi bi-pie-chart-fill me-1"></i> Category-wise Summary</h5>
+      {% if category_summary %}
+        <div class="chart-box chart-sm"><canvas id="catChart"></canvas></div>
+      {% else %}
+        <div class="empty-state py-4"><i class="bi bi-emoji-smile"></i><p class="mb-0">No expenses this year.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="section-card">
+      <h5><i class="bi bi-calendar2-range me-1"></i> Year-over-Year Comparison</h5>
+      <div class="chart-box chart-sm"><canvas id="yoyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="section-card">
+      <h5><i class="bi bi-list-ul me-1"></i> Category Totals</h5>
+      {% for row in category_summary %}
+        <div class="category-pill">
+          <div class="category-swatch" style="background:{{ row.category__color }}"><i class="bi bi-circle-fill" style="font-size:0.6rem"></i></div>
+          <div class="flex-grow-1">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold">{{ row.category__name }}</span>
+              <span class="fw-semibold">₹{{ row.total|floatformat:2|intcomma }} <span class="text-muted small">({{ row.percent|floatformat:0 }}%)</span></span>
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <p class="text-secondary mb-0">No data for this year.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+
+new Chart(document.getElementById('monthChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ month_labels|safe }},
+    datasets: [{ label: 'Spending', data: {{ month_values|safe }}, backgroundColor: '#6C5CE7', borderRadius: 6, maxBarThickness: 34 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true, grid: { color: gridColor }, ticks: { callback: v => '₹' + v } }, x: { grid: { display: false } } }
+  }
+});
+
+{% if category_summary %}
+const catData = {{ chart_category|safe }};
+new Chart(document.getElementById('catChart'), {
+  type: 'doughnut',
+  data: { labels: catData.labels, datasets: [{ data: catData.values, backgroundColor: catData.colors, borderWidth: 2, borderColor: isDark ? '#191527' : '#fff' }] },
+  options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: {size: 11} } } } }
+});
+{% endif %}
+
+const yoyData = {{ chart_yoy|safe }};
+new Chart(document.getElementById('yoyChart'), {
+  type: 'bar',
+  data: { labels: yoyData.labels, datasets: [{ label: 'Yearly total', data: yoyData.values, backgroundColor: ['#A0A0C0', '#00B894', '#6C5CE7'], borderRadius: 6, maxBarThickness: 50 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true, grid: { color: gridColor }, ticks: { callback: v => '₹' + v } } }
+  }
+});
+</script>
+{% endblock %}

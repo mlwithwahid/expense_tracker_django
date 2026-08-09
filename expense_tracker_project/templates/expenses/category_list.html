@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Categories{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Categories</h1>
+    <p>Organize your spending into meaningful buckets.</p>
+  </div>
+  <a href="{% url 'category_create' %}" class="btn btn-gradient"><i class="bi bi-plus-lg"></i> Add Category</a>
+</div>
+
+<div class="row g-3">
+  {% for category in categories %}
+  <div class="col-sm-6 col-lg-4">
+    <div class="section-card h-100 mb-0">
+      <div class="d-flex align-items-start justify-content-between">
+        <div class="d-flex align-items-center gap-3">
+          <div class="category-swatch" style="width:48px;height:48px;font-size:1.3rem;background:{{ category.color }}">
+            <i class="bi {{ category.icon }}"></i>
+          </div>
+          <div>
+            <div class="fw-bold">{{ category.name }}</div>
+            <div class="text-secondary small">
+              {% if category.is_default %}Default category{% else %}Custom{% endif %}
+              · {{ category.expense_count }} expense{{ category.expense_count|pluralize }}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% if not category.is_default %}
+      <div class="d-flex gap-2 mt-3">
+        <a href="{% url 'category_update' category.pk %}" class="btn btn-soft btn-sm flex-fill"><i class="bi bi-pencil"></i> Edit</a>
+        <a href="{% url 'category_delete' category.pk %}" class="btn btn-outline-danger btn-sm flex-fill"><i class="bi bi-trash"></i> Delete</a>
+      </div>
+      {% else %}
+      <div class="mt-3">
+        <span class="badge-type">Built-in category</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="empty-state">
+      <i class="bi bi-tags"></i>
+      <p class="mb-2">No categories yet.</p>
+      <a href="{% url 'category_create' %}" class="btn btn-gradient btn-sm">Create your first category</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

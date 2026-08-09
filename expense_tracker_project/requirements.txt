@@ -1,0 +1,7 @@
+Django>=5.0,<5.3
+django-widget-tweaks>=1.5,<2.0
+openpyxl>=3.1,<4.0
+reportlab>=4.0,<5.0
+
+# Optional, only needed if you switch DATABASES to PostgreSQL (see README)
+# psycopg2-binary>=2.9,<3.0
